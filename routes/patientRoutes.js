@@ -6,9 +6,7 @@ import jwt from "jsonwebtoken";
 const router = express.Router();
 
 router.post("/register", async (req, res) => {
-
   try {
-
     const patient = new Patient({
       name: req.body.name,
       age: req.body.age,
@@ -22,121 +20,69 @@ router.post("/register", async (req, res) => {
 
     await patient.save();
 
-    try {
-
-      await sendEmail(
-        patient.email,
-        "Welcome to HealthCare+",
-        `Hello ${patient.name},
-
-Your account has been successfully created.
-
-Thank you for joining HealthCare+.`
-      );
-
-    } catch (emailError) {
-
-      console.log(
-        "Email sending failed:",
-        emailError.message
-      );
-
-    }
-
     const token = jwt.sign(
-
-      {
-        id: patient._id,
-        role: "patient"
-      },
-
+      { id: patient._id, role: "patient" },
       process.env.JWT_SECRET,
-
-      {
-        expiresIn: "7d"
-      }
-
+      { expiresIn: "7d" }
     );
 
+    // Send response first - don't wait for email
     res.status(201).json({
-
-      message:
-      "Patient Registered Successfully",
-
+      message: "Patient Registered Successfully",
       patient,
-
       token
-
     });
+
+    // Send email after response (non-blocking)
+    sendEmail(
+      patient.email,
+      "Welcome to HealthCare+",
+      `Hello ${patient.name}, Your account has been successfully created. Thank you for joining HealthCare+.`
+    ).catch(err => console.log("Email error:", err.message));
 
   } catch (error) {
     console.log("REGISTER ERROR:", error);
     res.status(500).json({
       message: error.message
     });
-
   }
-
 });
 
-router.post("/login", async (req,res)=>{
-
-  try{
-
+router.post("/login", async (req, res) => {
+  try {
     const patient = await Patient.findOne({
-      email:req.body.email
+      email: req.body.email
     });
 
-    if(!patient){
+    if (!patient) {
       return res.status(404).json({
-        message:"Patient not found"
+        message: "Patient not found"
       });
     }
 
-    if(patient.password !== req.body.password){
+    if (patient.password !== req.body.password) {
       return res.status(401).json({
-        message:"Invalid Password"
+        message: "Invalid Password"
       });
     }
 
     const token = jwt.sign(
-
-      {
-        id: patient._id,
-        role: "patient"
-      },
-
+      { id: patient._id, role: "patient" },
       process.env.JWT_SECRET,
-
-      {
-        expiresIn: "7d"
-      }
-
+      { expiresIn: "7d" }
     );
 
-    res.json({
+    res.json({ token, patient });
 
-      token,
-
-      patient
-
-    });
-
-  }
-  catch(error){
-
+  } catch (error) {
     res.status(500).json({
-      message:error.message
+      message: error.message
     });
-
   }
-
 });
 
 router.put("/:id", async (req, res) => {
-
   try {
-
     const patient = await Patient.findByIdAndUpdate(
       req.params.id,
       {
@@ -157,13 +103,10 @@ router.put("/:id", async (req, res) => {
     });
 
   } catch (error) {
-
     res.status(500).json({
       message: error.message
     });
-
   }
-
 });
 
 export default router;
