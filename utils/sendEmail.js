@@ -4,8 +4,10 @@ dotenv.config();
 
 const transporter = nodemailer.createTransport({
 
-  service: "gmail",
-
+  host: "smtp.gmail.com",
+  port: 587,
+  secure: false,
+  family: 4, // Force IPv4
   auth: {
     user: process.env.EMAIL,
     pass: process.env.EMAIL_PASSWORD
@@ -13,19 +15,22 @@ const transporter = nodemailer.createTransport({
 
 });
 
-export const sendEmail = async (
-  to,
-  subject,
-  text
-) => {
+export const sendEmail = async (to, subject, text) => {
+  try {
 
-  await transporter.sendMail({
+    const info = await transporter.sendMail({
+      from: process.env.EMAIL,
+      to,
+      subject,
+      text
+    });
 
-    from: process.env.EMAIL,
-    to,
-    subject,
-    text
+    console.log("Email sent:", info.messageId);
 
-  });
+  } catch (error) {
 
+    console.error("EMAIL ERROR:", error);
+
+    throw error;
+  }
 };
