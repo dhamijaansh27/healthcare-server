@@ -1,4 +1,10 @@
+import dns from "dns";
 import mongoose from "mongoose";
+
+dns.setServers([
+  "8.8.8.8",
+  "1.1.1.1"
+]);
 
 const connectDB = async () => {
   try {
@@ -8,7 +14,14 @@ const connectDB = async () => {
     });
     console.log("MongoDB Connected!");
   } catch (error) {
-    console.log("Connection error:", error);
+    // console.log("Connection error:", error);
+    // process.exit(1);
+
+    console.error("MongoDB Connection Error");
+    console.error("Name:", error.name);
+    console.error("Code:", error.code);
+    console.error("Message:", error.message);
+
     process.exit(1);
   }
 };

@@ -38,7 +38,8 @@ router.post("/register", async (req, res) => {
       patient.email,
       "Welcome to HealthCare+",
       `Hello ${patient.name}, Your account has been successfully created. Thank you for joining HealthCare+.`
-    ).catch(err => console.log("Email error:", err.message));
+    ).then(() => console.log("Email sent successfully"))
+    .catch(err => console.log("Email error:", err.message));
 
   } catch (error) {
     console.log("REGISTER ERROR:", error);

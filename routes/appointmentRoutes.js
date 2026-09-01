@@ -2,6 +2,7 @@ import express from "express";
 import Appointment from "../model/Appointment.js";
 import Patient from "../model/Patient.js";
 import Doctor from "../model/Doctor.js";
+import Hospital from "../model/Hospital.js";
 import { sendEmail } from "../utils/sendEmail.js";
 import authmiddleware from "../middleware/authmiddleware.js";
 
@@ -14,12 +15,42 @@ router.post("/create",authmiddleware, async (req, res) => {
     const appointment =
       await Appointment.create(req.body);
 
+    const patient = await Patient.findById(req.body.patientId);
+    const doctor = await Doctor.findById(req.body.doctorId);
+    const hospital = await Hospital.findById(req.body.hospitalId);
+
+    if (!patient || !doctor || !hospital) {
+      return res.status(404).json({
+        message: "Patient, Doctor or Hospital not found"
+      });
+    }
+
+    await sendEmail(
+      patient.email,
+      "Appointment Booking Confirmation",
+      `Hello ${patient.name},
+
+Your appointment has been successfully booked.
+
+Hospital: ${hospital.name}
+Doctor: ${doctor.name}
+Date: ${req.body.appointmentDate}
+Time: ${req.body.appointmentTime}
+
+Status: Pending Approval
+
+You will receive another email when your appointment is approved or rejected.
+
+Thank you for choosing HealthCare+.`
+    );
+
     res.status(201).json({
       message: "Appointment Created",
       appointment
     });
 
   } catch (error) {
+    console.error("Appointment Error:", error);
 
     res.status(500).json({
       message: error.message
@@ -72,93 +103,87 @@ router.put("/:id/status", async (req, res) => {
 
   try {
 
-    const appointment =
-      await Appointment.findById(
-        req.params.id
-      )
+    console.log("STATUS UPDATE REQUEST");
+    console.log("Appointment ID:", req.params.id);
+    console.log("New Status:", req.body.status);
+
+    const appointment = await Appointment.findById(req.params.id)
       .populate("patientId")
       .populate("doctorId")
       .populate("hospitalId");
 
     if (!appointment) {
-
       return res.status(404).json({
         message: "Appointment not found"
       });
-
     }
 
-    appointment.status =
-      req.body.status;
+    console.log("Patient:", appointment.patientId);
+    console.log("Patient Email:", appointment.patientId?.email);
+
+    appointment.status = req.body.status;
 
     await appointment.save();
 
-    // Send Email on Approval
-
     if (req.body.status === "Approved") {
 
+      console.log("APPROVED → Sending email");
 
       await sendEmail(
-
         appointment.patientId.email,
-
         "Appointment Approved",
-
         `Hello ${appointment.patientId.name},
 
-        Your appointment has been approved.
+Your appointment has been approved.
 
-        Hospital:
-        ${appointment.hospitalId.name}
+Hospital:
+${appointment.hospitalId.name}
 
-        Doctor:
-        ${appointment.doctorId.name}
+Doctor:
+${appointment.doctorId.name}
 
-        Date:
-        ${appointment.appointmentDate}
+Date:
+${appointment.appointmentDate}
 
-        Time:
-        ${appointment.appointmentTime}
+Time:
+${appointment.appointmentTime}
 
-        Thank you for choosing HealthCare+.`
-
+Thank you for choosing HealthCare+.`
       );
 
+      console.log("APPROVAL EMAIL SENT");
     }
-
-    // Send Email on Rejection
 
     if (req.body.status === "Rejected") {
 
+      console.log("REJECTED → Sending email");
+
       await sendEmail(
-
         appointment.patientId.email,
-
         "Appointment Rejected",
-
         `Hello ${appointment.patientId.name},
 
-        Unfortunately your appointment request has been rejected.
+Unfortunately, your appointment request has been rejected.
 
-        Please login and book another appointment.
+Please login and book another appointment.
 
-        Regards,
-        HealthCare+`
-
+Regards,
+HealthCare+`
       );
 
+      console.log("REJECTION EMAIL SENT");
     }
 
     res.json(appointment);
 
   } catch (error) {
 
+    console.error("STATUS UPDATE ERROR:", error);
+
     res.status(500).json({
       message: error.message
     });
-
   }
-
 });
 
 
