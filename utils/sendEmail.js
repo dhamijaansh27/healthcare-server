@@ -3,6 +3,8 @@ import nodemailer from "nodemailer";
 import dotenv from "dotenv";
 dotenv.config();
 
+dns.setDefaultResultOrder("ipv4first");
+
 dns.setServers([
   "8.8.8.8",
   "1.1.1.1"
