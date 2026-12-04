@@ -9,6 +9,31 @@ router.post("/create", async (req, res) => {
 
   try {
 
+    const { medicines } = req.body;
+
+    if (!Array.isArray(medicines) || medicines.length === 0) {
+      return res.status(400).json({
+        message: "At least one medicine is required"
+      });
+    }
+
+    const validMedicines = medicines.every(
+      (med) =>
+        med &&
+        typeof med.medicineName === "string" &&
+        med.medicineName.trim() &&
+        typeof med.dosage === "string" &&
+        med.dosage.trim() &&
+        typeof med.duration === "string" &&
+        med.duration.trim()
+    );
+
+    if (!validMedicines) {
+      return res.status(400).json({
+        message: "Each medicine must include medicineName, dosage, and duration"
+      });
+    }
+
     const prescription = new Prescription(req.body);
 
     await prescription.save();
@@ -100,7 +125,7 @@ router.get(
       doc
         .fontSize(24)
         .text(
-          prescription.hospitalId.name,
+          prescription.hospitalId?.name || "Hospital",
           40,
           45,
           {
@@ -111,7 +136,7 @@ router.get(
       doc
         .fontSize(12)
         .text(
-          `${prescription.hospitalId.location}, ${prescription.hospitalId.city}, ${prescription.hospitalId.state}`,
+          `${prescription.hospitalId?.location || ""}, ${prescription.hospitalId?.city || ""}, ${prescription.hospitalId?.state || ""}`,
           {
             align: "center"
           }
@@ -119,7 +144,7 @@ router.get(
 
       doc
         .text(
-          `Contact : ${prescription.hospitalId.contact}`,
+          `Contact : ${prescription.hospitalId?.contact || "N/A"}`,
           {
             align: "center"
           }
@@ -179,19 +204,19 @@ router.get(
       doc
         .fontSize(12)
         .text(
-          `Name : ${prescription.patientId.name}`
+          `Name : ${prescription.patientId?.name || "N/A"}`
         );
 
       doc.text(
-        `Age : ${prescription.patientId.age}`
+        `Age : ${prescription.patientId?.age ?? "N/A"}`
       );
 
       doc.text(
-        `Gender : ${prescription.patientId.gender}`
+        `Gender : ${prescription.patientId?.gender || "N/A"}`
       );
 
       doc.text(
-        `Phone : ${prescription.patientId.phone}`
+        `Phone : ${prescription.patientId?.phone || "N/A"}`
       );
 
       doc.moveDown();
@@ -214,11 +239,11 @@ router.get(
       doc
         .fontSize(12)
         .text(
-          `Doctor : ${prescription.doctorId.name}`
+          `Doctor : ${prescription.doctorId?.name || "N/A"}`
         );
 
       doc.text(
-        `Specialization : ${prescription.doctorId.specialization}`
+        `Specialization : ${prescription.doctorId?.specialization || "N/A"}`
       );
 
       doc.moveDown();
@@ -238,37 +263,48 @@ router.get(
 
       doc.moveDown();
 
-      let tableTop = doc.y;
+      const drawMedicineHeader = (topY) => {
+        doc.rect(
+          50,
+          topY,
+          500,
+          25
+        ).stroke();
 
-      doc.rect(
-        50,
-        tableTop,
-        500,
-        25
-      ).stroke();
+        doc.text(
+          "Medicine",
+          60,
+          topY + 7
+        );
 
-      doc.text(
-        "Medicine",
-        60,
-        tableTop + 7
-      );
+        doc.text(
+          "Dosage",
+          260,
+          topY + 7
+        );
 
-      doc.text(
-        "Dosage",
-        260,
-        tableTop + 7
-      );
+        doc.text(
+          "Duration",
+          410,
+          topY + 7
+        );
+      };
 
-      doc.text(
-        "Duration",
-        410,
-        tableTop + 7
-      );
+      const tableTop = doc.y;
+
+      drawMedicineHeader(tableTop);
 
       let y = tableTop + 25;
 
       prescription.medicines.forEach(
         (medicine) => {
+
+          if (y + 25 > doc.page.height - 80) {
+            doc.addPage();
+            const newTop = doc.y;
+            drawMedicineHeader(newTop);
+            y = newTop + 25;
+          }
 
           doc.rect(
             50,
@@ -278,21 +314,24 @@ router.get(
           ).stroke();
 
           doc.text(
-            medicine.medicineName,
+            medicine.medicineName || "",
             60,
-            y + 7
+            y + 7,
+            { width: 190, ellipsis: true }
           );
 
           doc.text(
-            medicine.dosage,
+            medicine.dosage || "",
             260,
-            y + 7
+            y + 7,
+            { width: 140, ellipsis: true }
           );
 
           doc.text(
-            medicine.duration,
+            medicine.duration || "",
             410,
-            y + 7
+            y + 7,
+            { width: 130, ellipsis: true }
           );
 
           y += 25;
@@ -339,7 +378,7 @@ router.get(
       
 
       doc.text(
-        prescription.doctorId.name,
+        prescription.doctorId?.name || "Doctor",
         {
           align: "right"
         }

@@ -8,16 +8,16 @@ import authmiddleware from "../middleware/authmiddleware.js";
 
 const router = express.Router();
 
-router.post("/create",authmiddleware, async (req, res) => {
-
+router.post("/create", authmiddleware, async (req, res) => {
   try {
+    const patientId = req.body.patientId || req.user?.id;
+    const { hospitalId, doctorId, appointmentDate, appointmentTime, problem } = req.body;
 
-    const appointment =
-      await Appointment.create(req.body);
-
-    const patient = await Patient.findById(req.body.patientId);
-    const doctor = await Doctor.findById(req.body.doctorId);
-    const hospital = await Hospital.findById(req.body.hospitalId);
+    const [patient, doctor, hospital] = await Promise.all([
+      Patient.findById(patientId),
+      Doctor.findById(doctorId),
+      Hospital.findById(hospitalId)
+    ]);
 
     if (!patient || !doctor || !hospital) {
       return res.status(404).json({
@@ -25,7 +25,21 @@ router.post("/create",authmiddleware, async (req, res) => {
       });
     }
 
-    await sendEmail(
+    const appointment = await Appointment.create({
+      patientId,
+      hospitalId,
+      doctorId,
+      appointmentDate,
+      appointmentTime,
+      problem
+    });
+
+    res.status(201).json({
+      message: "Appointment Created",
+      appointment
+    });
+
+    sendEmail(
       patient.email,
       "Appointment Booking Confirmation",
       `Hello ${patient.name},
@@ -34,30 +48,24 @@ Your appointment has been successfully booked.
 
 Hospital: ${hospital.name}
 Doctor: ${doctor.name}
-Date: ${req.body.appointmentDate}
-Time: ${req.body.appointmentTime}
+Date: ${appointmentDate}
+Time: ${appointmentTime}
 
 Status: Pending Approval
 
 You will receive another email when your appointment is approved or rejected.
 
 Thank you for choosing HealthCare+.`
-    );
-
-    res.status(201).json({
-      message: "Appointment Created",
-      appointment
+    ).catch((err) => {
+      console.error("Appointment confirmation email error:", err.message);
     });
-
   } catch (error) {
     console.error("Appointment Error:", error);
 
     res.status(500).json({
       message: error.message
     });
-
   }
-
 });
 
 router.get(
@@ -88,14 +96,24 @@ router.get(
   "/patient/:patientId",
   async (req, res) => {
 
-    const appointments =
-      await Appointment.find({
-        patientId: req.params.patientId
-      })
-      .populate("doctorId")
-      .populate("hospitalId");
+    try {
 
-    res.json(appointments);
+      const appointments =
+        await Appointment.find({
+          patientId: req.params.patientId
+        })
+        .populate("doctorId")
+        .populate("hospitalId");
+
+      res.json(appointments);
+
+    } catch (error) {
+
+      res.status(500).json({
+        message: error.message
+      });
+
+    }
 
 });
 
@@ -125,11 +143,13 @@ router.put("/:id/status", async (req, res) => {
 
     await appointment.save();
 
-    if (req.body.status === "Approved") {
+    res.json(appointment);
+
+    if (req.body.status === "Approved" && appointment.patientId?.email) {
 
       console.log("APPROVED → Sending email");
 
-      await sendEmail(
+      sendEmail(
         appointment.patientId.email,
         "Appointment Approved",
         `Hello ${appointment.patientId.name},
@@ -137,10 +157,10 @@ router.put("/:id/status", async (req, res) => {
 Your appointment has been approved.
 
 Hospital:
-${appointment.hospitalId.name}
+${appointment.hospitalId?.name || "N/A"}
 
 Doctor:
-${appointment.doctorId.name}
+${appointment.doctorId?.name || "N/A"}
 
 Date:
 ${appointment.appointmentDate}
@@ -149,16 +169,15 @@ Time:
 ${appointment.appointmentTime}
 
 Thank you for choosing HealthCare+.`
-      );
-
-      console.log("APPROVAL EMAIL SENT");
+      ).then(() => console.log("APPROVAL EMAIL SENT"))
+      .catch((err) => console.error("APPROVAL EMAIL ERROR:", err.message));
     }
 
-    if (req.body.status === "Rejected") {
+    if (req.body.status === "Rejected" && appointment.patientId?.email) {
 
       console.log("REJECTED → Sending email");
 
-      await sendEmail(
+      sendEmail(
         appointment.patientId.email,
         "Appointment Rejected",
         `Hello ${appointment.patientId.name},
@@ -169,12 +188,9 @@ Please login and book another appointment.
 
 Regards,
 HealthCare+`
-      );
-
-      console.log("REJECTION EMAIL SENT");
+      ).then(() => console.log("REJECTION EMAIL SENT"))
+      .catch((err) => console.error("REJECTION EMAIL ERROR:", err.message));
     }
-
-    res.json(appointment);
 
   } catch (error) {
 
@@ -216,20 +232,38 @@ router.put(
 "/:appointmentId/prescription",
 async (req,res) => {
 
-  await Appointment.findByIdAndUpdate(
+  try {
 
-    req.params.appointmentId,
+    const appointment = await Appointment.findByIdAndUpdate(
 
-    {
-      prescriptionAdded: true
+      req.params.appointmentId,
+
+      {
+        prescriptionAdded: true
+      },
+
+      { new: true }
+
+    );
+
+    if (!appointment) {
+      return res.status(404).json({
+        message: "Appointment not found"
+      });
     }
 
-  );
+    res.json({
+      message:
+      "Prescription Updated"
+    });
 
-  res.json({
-    message:
-    "Prescription Updated"
-  });
+  } catch (error) {
+
+    res.status(500).json({
+      message: error.message
+    });
+
+  }
 
 });
 

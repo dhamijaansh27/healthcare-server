@@ -4,9 +4,15 @@ import Hospital from "../model/Hospital.js";
 const router = express.Router();
 
 router.get("/", async(req,res) => {
-  const hospitals = await Hospital.find();
+  try {
+    const hospitals = await Hospital.find();
 
-  res.json(hospitals);
+    res.json(hospitals);
+  } catch (error) {
+    res.status(500).json({
+      message: error.message
+    });
+  }
 })
 
 router.post("/hospital-register", async (req, res) => {
@@ -35,11 +41,27 @@ router.post("/hospital-register", async (req, res) => {
 // Get hospital by id
 router.get("/:id", async (req, res) => {
 
-  const hospital = await Hospital.findById(
-    req.params.id
-  );
+  try {
 
-  res.json(hospital);
+    const hospital = await Hospital.findById(
+      req.params.id
+    );
+
+    if (!hospital) {
+      return res.status(404).json({
+        message: "Hospital not found"
+      });
+    }
+
+    res.json(hospital);
+
+  } catch (error) {
+
+    res.status(500).json({
+      message: error.message
+    });
+
+  }
 
 });
 
@@ -47,28 +69,38 @@ router.get("/:id", async (req, res) => {
 // Hospital Login
 router.post("/login", async (req, res) => {
 
-  const { email, password } = req.body;
+  try {
 
-  const hospital = await Hospital.findOne({
-    email
-  });
+    const { email, password } = req.body;
 
-  if (!hospital) {
-    return res.status(400).json({
-      message: "Hospital not found"
+    const hospital = await Hospital.findOne({
+      email
     });
-  }
 
-  if (hospital.password !== password) {
-    return res.status(400).json({
-      message: "Invalid password"
+    if (!hospital) {
+      return res.status(400).json({
+        message: "Hospital not found"
+      });
+    }
+
+    if (hospital.password !== password) {
+      return res.status(400).json({
+        message: "Invalid password"
+      });
+    }
+
+    res.json({
+      message: "Login Successful",
+      hospital
     });
-  }
 
-  res.json({
-    message: "Login Successful",
-    hospital
-  });
+  } catch (error) {
+
+    res.status(500).json({
+      message: error.message
+    });
+
+  }
 
 });
 

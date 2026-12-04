@@ -67,12 +67,22 @@ router.post(
 
 router.get("/hospital/:hospitalId", async (req, res) => {
 
-  const doctors = await Doctor.find({
-    hospitalId: req.params.hospitalId,
-    isAvailable: true
-  });
+  try {
 
-  res.json(doctors);
+    const doctors = await Doctor.find({
+      hospitalId: req.params.hospitalId,
+      isAvailable: true
+    });
+
+    res.json(doctors);
+
+  } catch (error) {
+
+    res.status(500).json({
+      message: error.message
+    });
+
+  }
 
 });
 
