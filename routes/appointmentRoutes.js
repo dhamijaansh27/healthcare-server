@@ -12,7 +12,26 @@ const router = express.Router();
 router.post("/create", authmiddleware, async (req, res) => {
   try {
     const patientId = req.body.patientId || req.user?.id;
-    const { hospitalId, doctorId, appointmentDate, appointmentTime, problem } = req.body;
+    const {
+      hospitalId,
+      doctorId,
+      appointmentDate,
+      appointmentTime,
+      problem,
+      reportImage = ""
+    } = req.body;
+
+    if (reportImage) {
+      const isValidDataImage =
+        typeof reportImage === "string" &&
+        /^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(reportImage);
+
+      if (!isValidDataImage || reportImage.length > 4 * 1024 * 1024) {
+        return res.status(400).json({
+          message: "Invalid report image format or file too large (max ~2 MB image)."
+        });
+      }
+    }
 
     const [patient, doctor, hospital] = await Promise.all([
       Patient.findById(patientId),
@@ -62,7 +81,8 @@ router.post("/create", authmiddleware, async (req, res) => {
       doctorId,
       appointmentDate,
       appointmentTime,
-      problem
+      problem,
+      reportImage
     });
 
     res.status(201).json({

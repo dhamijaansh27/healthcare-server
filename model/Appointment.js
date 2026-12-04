@@ -35,6 +35,11 @@ const appointmentSchema = new mongoose.Schema({
     required: true
   },
 
+  reportImage: {
+    type: String,
+    default: ""
+  },
+
   status: {
     type: String,
     default: "Pending"
