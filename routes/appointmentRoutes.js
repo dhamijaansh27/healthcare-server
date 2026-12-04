@@ -5,6 +5,7 @@ import Doctor from "../model/Doctor.js";
 import Hospital from "../model/Hospital.js";
 import { sendEmail } from "../utils/sendEmail.js";
 import authmiddleware from "../middleware/authmiddleware.js";
+import { buildDoctorSlots } from "../utils/slots.js";
 
 const router = express.Router();
 
@@ -22,6 +23,36 @@ router.post("/create", authmiddleware, async (req, res) => {
     if (!patient || !doctor || !hospital) {
       return res.status(404).json({
         message: "Patient, Doctor or Hospital not found"
+      });
+    }
+
+    if (doctor.isAvailable === false) {
+      return res.status(400).json({
+        message: "Selected doctor is currently unavailable for appointments."
+      });
+    }
+
+    const allowedSlots = buildDoctorSlots(doctor);
+    const matchingSlot = allowedSlots.find(
+      (slot) => slot.time === appointmentTime && slot.available
+    );
+
+    if (!matchingSlot) {
+      return res.status(400).json({
+        message: "Selected time slot is not available in this doctor's schedule."
+      });
+    }
+
+    const existingSlot = await Appointment.findOne({
+      doctorId,
+      appointmentDate,
+      appointmentTime,
+      status: { $ne: "Rejected" }
+    });
+
+    if (existingSlot) {
+      return res.status(409).json({
+        message: "This time slot is already booked. Please choose another slot."
       });
     }
 

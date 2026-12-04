@@ -24,7 +24,31 @@ const doctorSchema = new mongoose.Schema({
   },
   isAvailable: {
     type: Boolean,
-    default:true
+    default: true
+  },
+  availableStartTime: {
+    type: String,
+    default: "09:00"
+  },
+  availableEndTime: {
+    type: String,
+    default: "17:00"
+  },
+  breakStartTime: {
+    type: String,
+    default: ""
+  },
+  breakEndTime: {
+    type: String,
+    default: ""
+  },
+  slotDuration: {
+    type: Number,
+    default: 30
+  },
+  unavailableSlots: {
+    type: [String],
+    default: []
   }
 });
 
